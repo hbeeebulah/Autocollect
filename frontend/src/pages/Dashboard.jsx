@@ -1,0 +1,178 @@
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import { io } from 'socket.io-client';
+import { useAuth } from '../context/AuthContext';
+import { Link } from 'react-router-dom';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+const socket = io(API_URL);
+
+export default function Dashboard() {
+  const { user, logout } = useAuth();
+  const [collections, setCollections] = useState([]);
+  const [activeCollectionId, setActiveCollectionId] = useState(null);
+  const [collectionData, setCollectionData] = useState(null);
+
+  useEffect(() => {
+    fetchCollections();
+  }, []);
+
+  useEffect(() => {
+    if (activeCollectionId) {
+      fetchCollectionDetails(activeCollectionId);
+    }
+  }, [activeCollectionId]);
+
+  useEffect(() => {
+    socket.on('payment:confirmed', (data) => {
+      if (activeCollectionId === data.collection_id) {
+        setCollectionData(prev => {
+          if (!prev) return prev;
+          const updatedMembers = prev.members.map(m => 
+            m.id === data.member_id ? { ...m, status: 'paid', amount: data.amount } : m
+          );
+          return { ...prev, members: updatedMembers };
+        });
+        fetchCollections(); // Update totals in sidebar
+      }
+    });
+    return () => socket.off('payment:confirmed');
+  }, [activeCollectionId]);
+
+  const fetchCollections = async () => {
+    try {
+      const res = await axios.get(`${API_URL}/collections`);
+      setCollections(res.data);
+      if (res.data.length > 0 && !activeCollectionId) {
+        setActiveCollectionId(res.data[0].id);
+      }
+    } catch (error) {
+      console.error('Error fetching collections:', error);
+    }
+  };
+
+  const fetchCollectionDetails = async (id) => {
+    try {
+      const res = await axios.get(`${API_URL}/collections/${id}`);
+      setCollectionData(res.data);
+    } catch (error) {
+      console.error('Error fetching collection details:', error);
+    }
+  };
+
+  const totalCollected = collectionData?.members?.filter(m => m.status === 'paid').reduce((sum, m) => sum + parseFloat(m.amount), 0) || 0;
+  const targetAmount = collectionData?.members?.length * parseFloat(collectionData?.amount_per_member || 0) || 0;
+  const progressPercent = targetAmount > 0 ? (totalCollected / targetAmount) * 100 : 0;
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-gray-50">
+      {/* Sidebar */}
+      <div className="w-64 bg-white border-r flex flex-col">
+        <div className="p-6 border-b">
+          <h2 className="text-xl font-bold text-green-700">{user?.name}</h2>
+          <p className="text-sm text-gray-500">{user?.type}</p>
+        </div>
+        <div className="flex-1 overflow-y-auto p-4 space-y-2">
+          <Link to="/create-collection" className="block w-full text-center bg-green-600 hover:bg-green-700 text-white py-2 rounded mb-4">
+            + New Collection
+          </Link>
+          <div className="text-sm font-semibold text-gray-400 mb-2">ACTIVE COLLECTIONS</div>
+          {collections.map(c => (
+            <button 
+              key={c.id} 
+              onClick={() => setActiveCollectionId(c.id)}
+              className={`w-full text-left px-3 py-2 rounded ${activeCollectionId === c.id ? 'bg-green-50 text-green-700 font-medium' : 'hover:bg-gray-100 text-gray-700'}`}
+            >
+              {c.title}
+            </button>
+          ))}
+          <div className="mt-8 text-sm font-semibold text-gray-400 mb-2">QUICK LINKS</div>
+          <Link to="/history" className="block w-full text-left px-3 py-2 rounded hover:bg-gray-100 text-gray-700">Collection History</Link>
+        </div>
+        <div className="p-4 border-t">
+          <button onClick={logout} className="text-red-500 hover:text-red-700 w-full text-left px-3 py-2">Log out</button>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 overflow-y-auto">
+        {collectionData ? (
+          <div className="p-8">
+            <div className="flex justify-between items-end mb-8">
+              <div>
+                <h1 className="text-3xl font-bold text-gray-900">{collectionData.title}</h1>
+                <p className="text-gray-500 mt-1">Due: {new Date(collectionData.due_date).toLocaleDateString()}</p>
+                <div className="mt-2 text-sm">
+                  Account: <span className="font-mono bg-gray-100 px-2 py-1 rounded">{collectionData.static_wallet_account_number}</span> ({collectionData.static_wallet_bank_name})
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-sm text-gray-500 mb-1">Total Collected</div>
+                <div className="text-3xl font-bold text-green-600">₦{totalCollected.toLocaleString()}</div>
+              </div>
+            </div>
+
+            {/* Progress Bar */}
+            <div className="bg-white p-6 rounded-lg shadow-sm border mb-8">
+              <div className="flex justify-between text-sm mb-2 font-medium">
+                <span className="text-gray-700">Collection Progress</span>
+                <span className="text-gray-700">{progressPercent.toFixed(1)}%</span>
+              </div>
+              <div className="w-full bg-gray-200 rounded-full h-2.5">
+                <div className="bg-green-600 h-2.5 rounded-full transition-all duration-1000 ease-in-out" style={{ width: `${progressPercent}%` }}></div>
+              </div>
+              <div className="flex justify-between text-xs text-gray-500 mt-2">
+                <span>₦0</span>
+                <span>Target: ₦{targetAmount.toLocaleString()}</span>
+              </div>
+            </div>
+
+            {/* Member Grid */}
+            <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Resident</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Unit</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Payer Code / Link</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {collectionData.members?.map((m) => (
+                    <tr key={m.id} className="hover:bg-gray-50 transition-colors">
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm font-medium text-gray-900">{m.name}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{m.unit_number}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">₦{parseFloat(m.amount || collectionData.amount_per_member).toLocaleString()}</td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${m.status === 'paid' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
+                          {m.status || 'pending'}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        <div className="font-mono bg-gray-100 px-2 py-1 rounded inline-block mr-2">{m.payer_code}</div>
+                        <a href={`/pay/${m.payer_code}`} target="_blank" rel="noreferrer" className="text-blue-500 hover:underline">Link</a>
+                      </td>
+                    </tr>
+                  ))}
+                  {(!collectionData.members || collectionData.members.length === 0) && (
+                    <tr>
+                      <td colSpan="5" className="px-6 py-8 text-center text-gray-500">No members added to this collection yet.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-center h-full text-gray-500">
+            Select a collection or create a new one.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
