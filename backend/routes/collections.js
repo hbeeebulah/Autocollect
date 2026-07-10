@@ -101,7 +101,7 @@ router.post('/:id/members', async (req, res) => {
     const members = req.body; // Array of {name, email, phone, unit_number}
 
     // Verify collection belongs to institution
-    const collRes = await db.query('SELECT amount_per_member FROM collections WHERE id = $1 AND institution_id = $2', [id, institution_id]);
+    const collRes = await db.query('SELECT title, amount_per_member FROM collections WHERE id = $1 AND institution_id = $2', [id, institution_id]);
     if (collRes.rows.length === 0) {
       return res.status(404).json({ error: 'Collection not found' });
     }
