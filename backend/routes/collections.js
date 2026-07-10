@@ -76,7 +76,7 @@ router.get('/:id', async (req, res) => {
 
     // Get members and their payment status for this collection
     const membersResult = await db.query(
-      `SELECT m.id, m.name, m.unit_number, m.payer_code, p.amount, p.status, p.paid_at
+      `SELECT m.id, m.name, m.unit_number, m.payer_code, p.amount, p.status, p.paid_at, p.payment_method, p.alatpay_transaction_id
        FROM members m
        LEFT JOIN payments p ON m.id = p.member_id AND p.collection_id = $1
        WHERE m.institution_id = $2`,
@@ -114,7 +114,7 @@ router.post('/:id/members', async (req, res) => {
     const newMembers = [];
     for (const member of members) {
       currentCount++;
-      const payer_code = \`EST-\${currentCount.toString().padStart(3, '0')}\`;
+      const payer_code = `EST-${currentCount.toString().padStart(3, '0')}`;
       
       const memRes = await db.query(
         'INSERT INTO members (institution_id, name, email, phone, unit_number, payer_code) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
@@ -129,14 +129,16 @@ router.post('/:id/members', async (req, res) => {
         [id, member_id, amount, 'pending']
       );
 
-      // Mock Termii SMS sending
-      const paymentLink = `\${process.env.CLIENT_URL || 'http://localhost:3000'}/pay/\${payer_code}`;
-      const message = \`Dear \${member.name}, please pay your \${collRes.rows[0].title || 'collection'} of N\${amount}. Pay here: \${paymentLink} Your payer code is \${payer_code}.\`;
-      console.log(\`[Mock Termii SMS] To \${member.phone}: \${message}\`);
+      // Real Termii SMS sending with fallback
+      const paymentLink = `${process.env.CLIENT_URL || 'http://localhost:3000'}/pay/${payer_code}`;
+      const message = `Dear ${member.name}, please pay your ${collRes.rows[0].title || 'collection'} of N${amount}. Pay here: ${paymentLink} Your payer code is ${payer_code}.`;
+      
+      const { sendTermiiSMS } = require('../utils/termii');
+      const smsResult = await sendTermiiSMS(member.phone, message);
 
       await db.query(
         'INSERT INTO notifications (member_id, collection_id, phone, message, termii_message_id) VALUES ($1, $2, $3, $4, $5)',
-        [member_id, id, member.phone, message, 'mock_termii_' + Date.now()]
+        [member_id, id, member.phone, message, smsResult.message_id]
       );
 
       newMembers.push({ ...member, id: member_id, payer_code });

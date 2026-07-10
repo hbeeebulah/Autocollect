@@ -29,7 +29,7 @@ router.post('/register', async (req, res) => {
     res.status(201).json({ user, token });
   } catch (error) {
     console.error('Registration error:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    res.status(500).json({ error: 'Internal server error', details: error.message });
   }
 });
 
