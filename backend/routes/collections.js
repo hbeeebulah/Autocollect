@@ -101,7 +101,7 @@ router.post('/:id/members', async (req, res) => {
     const members = req.body; // Array of {name, email, phone, unit_number}
 
     // Verify collection belongs to institution
-    const collRes = await db.query('SELECT amount_per_member FROM collections WHERE id = $1 AND institution_id = $2', [id, institution_id]);
+    const collRes = await db.query('SELECT title, amount_per_member FROM collections WHERE id = $1 AND institution_id = $2', [id, institution_id]);
     if (collRes.rows.length === 0) {
       return res.status(404).json({ error: 'Collection not found' });
     }
@@ -114,7 +114,7 @@ router.post('/:id/members', async (req, res) => {
     const newMembers = [];
     for (const member of members) {
       currentCount++;
-      const payer_code = \`EST-\${currentCount.toString().padStart(3, '0')}\`;
+      const payer_code = `EST-${currentCount.toString().padStart(3, '0')}`;
       
       const memRes = await db.query(
         'INSERT INTO members (institution_id, name, email, phone, unit_number, payer_code) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
@@ -130,9 +130,9 @@ router.post('/:id/members', async (req, res) => {
       );
 
       // Mock Termii SMS sending
-      const paymentLink = `\${process.env.CLIENT_URL || 'http://localhost:3000'}/pay/\${payer_code}`;
-      const message = \`Dear \${member.name}, please pay your \${collRes.rows[0].title || 'collection'} of N\${amount}. Pay here: \${paymentLink} Your payer code is \${payer_code}.\`;
-      console.log(\`[Mock Termii SMS] To \${member.phone}: \${message}\`);
+      const paymentLink = `${process.env.CLIENT_URL || 'http://localhost:3000'}/pay/${payer_code}`;
+      const message = `Dear ${member.name}, please pay your ${collRes.rows[0].title || 'collection'} of N${amount}. Pay here: ${paymentLink} Your payer code is ${payer_code}.`;
+      console.log(`[Mock Termii SMS] To ${member.phone}: ${message}`);
 
       await db.query(
         'INSERT INTO notifications (member_id, collection_id, phone, message, termii_message_id) VALUES ($1, $2, $3, $4, $5)',
