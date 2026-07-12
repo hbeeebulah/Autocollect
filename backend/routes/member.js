@@ -1,35 +1,43 @@
 const express = require('express');
 const db = require('../db');
-const { createPaymentLink, getPaymentStatus } = require('../utils/alatpay');
+const { createVirtualAccount, getTransactionStatus, generateOrderId } = require('../utils/alatpay');
 const { authenticateToken, requireMember } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
 router.use(authenticateToken, requireMember);
 
-const markPaymentPaid = async (paymentId, { paymentReference, transactionId }) => {
+const isPaidStatus = (status) => {
+  const s = String(status || '').toLowerCase();
+  return ['completed', 'success', 'successful', 'paid'].includes(s);
+};
+
+const markPaymentPaid = async (paymentId, { transactionId, orderId, narration }) => {
   const paymentRes = await db.query(
     `UPDATE payments
      SET status = 'paid',
          paid_at = CURRENT_TIMESTAMP,
-         payment_method = 'payment_link',
+         payment_method = 'bank_transfer',
          alatpay_transaction_id = $1,
-         payment_link_reference = COALESCE($2, payment_link_reference)
-     WHERE id = $3 AND status = 'pending'
+         payment_link_reference = COALESCE($2, payment_link_reference),
+         narration = COALESCE($3, narration)
+     WHERE id = $4 AND status = 'pending'
      RETURNING *`,
-    [transactionId || paymentReference, paymentReference, paymentId]
+    [transactionId, orderId, narration, paymentId]
   );
   return paymentRes.rows[0] || null;
 };
 
-// GET /member/payments - All collections assigned to this member
+// GET /member/payments
 router.get('/payments', async (req, res) => {
   try {
     const memberAccountId = req.user.id;
 
     const result = await db.query(
       `SELECT p.id AS payment_id, p.amount, p.status, p.paid_at, p.payment_method,
-              p.payment_link_url, p.payment_link_reference,
+              p.alatpay_transaction_id, p.payment_link_reference AS order_id,
+              p.virtual_account_number, p.virtual_bank_name, p.virtual_bank_code,
+              p.virtual_account_expires_at,
               c.id AS collection_id, c.title, c.due_date, c.amount_per_member,
               i.id AS institution_id, i.name AS institution_name, i.type AS institution_type,
               m.payer_code
@@ -52,7 +60,7 @@ router.get('/payments', async (req, res) => {
   }
 });
 
-// POST /member/payments/:paymentId/pay - Create ALATPay payment link
+// POST /member/payments/:paymentId/pay - Generate bank transfer virtual account
 router.post('/payments/:paymentId/pay', async (req, res) => {
   try {
     const { paymentId } = req.params;
@@ -60,11 +68,18 @@ router.post('/payments/:paymentId/pay', async (req, res) => {
 
     const result = await db.query(
       `SELECT p.id AS payment_id, p.amount, p.status,
-              p.payment_link_url, p.payment_link_reference, p.payment_link_id,
-              ma.email, ma.name
+              p.alatpay_transaction_id, p.payment_link_reference,
+              p.virtual_account_number, p.virtual_bank_name, p.virtual_bank_code,
+              p.virtual_account_expires_at,
+              ma.email, ma.name, ma.phone,
+              c.title,
+              i.name AS institution_name,
+              m.payer_code
        FROM payments p
        JOIN members m ON m.id = p.member_id
        JOIN member_accounts ma ON ma.id = m.member_account_id
+       JOIN collections c ON c.id = p.collection_id
+       JOIN institutions i ON i.id = m.institution_id
        WHERE p.id = $1 AND ma.id = $2 AND p.status = 'pending'`,
       [paymentId, memberAccountId]
     );
@@ -75,57 +90,91 @@ router.post('/payments/:paymentId/pay', async (req, res) => {
 
     const payment = result.rows[0];
 
-    if (payment.payment_link_url && payment.payment_link_reference) {
-      return res.json({
-        paymentUrl: payment.payment_link_url,
-        paymentReference: payment.payment_link_reference,
-        paymentId: payment.payment_link_id,
-        reused: true,
-      });
+    // Reuse existing virtual account if still valid
+    if (payment.virtual_account_number && payment.alatpay_transaction_id) {
+      const expired = payment.virtual_account_expires_at
+        && new Date(payment.virtual_account_expires_at) < new Date();
+      if (!expired) {
+        return res.json({
+          transactionId: payment.alatpay_transaction_id,
+          orderId: payment.payment_link_reference,
+          virtualAccountNumber: payment.virtual_account_number,
+          virtualBankName: payment.virtual_bank_name,
+          virtualBankCode: payment.virtual_bank_code,
+          amount: payment.amount,
+          expiredAt: payment.virtual_account_expires_at,
+          payerCode: payment.payer_code,
+          description: payment.title,
+          institutionName: payment.institution_name,
+          reused: true,
+        });
+      }
     }
 
-    const redirectUrl = `${process.env.CLIENT_URL || 'http://localhost:3000'}/member/dashboard?paid=1&paymentId=${paymentId}`;
+    const orderId = generateOrderId(paymentId);
 
-    const link = await createPaymentLink({
+    const account = await createVirtualAccount({
       email: payment.email,
+      phone: payment.phone,
+      name: payment.name,
       amount: payment.amount,
-      redirectUrl,
+      orderId,
+      description: `${payment.title} - ${payment.payer_code}`,
+      businessName: payment.institution_name,
+      payerCode: payment.payer_code,
     });
 
     await db.query(
       `UPDATE payments
-       SET payment_link_id = $1,
-           payment_link_url = $2,
-           payment_link_reference = $3,
-           payment_method = 'payment_link'
-       WHERE id = $4`,
-      [link.id, link.paymentUrl, link.paymentReference, paymentId]
+       SET alatpay_transaction_id = $1,
+           payment_link_reference = $2,
+           virtual_account_number = $3,
+           virtual_bank_code = $4,
+           virtual_bank_name = $5,
+           virtual_account_expires_at = $6,
+           payment_method = 'bank_transfer'
+       WHERE id = $7`,
+      [
+        account.transactionId,
+        account.orderId,
+        account.virtualAccountNumber,
+        account.virtualBankCode,
+        account.virtualBankName,
+        account.expiredAt || null,
+        paymentId,
+      ]
     );
 
     res.json({
-      paymentUrl: link.paymentUrl,
-      paymentReference: link.paymentReference,
-      paymentId: link.id,
-      mock: !!link.mock,
+      transactionId: account.transactionId,
+      orderId: account.orderId,
+      virtualAccountNumber: account.virtualAccountNumber,
+      virtualBankName: account.virtualBankName,
+      virtualBankCode: account.virtualBankCode,
+      amount: account.amount,
+      expiredAt: account.expiredAt,
+      payerCode: payment.payer_code,
+      description: payment.title,
+      institutionName: payment.institution_name,
       reused: false,
     });
   } catch (error) {
-    console.error('Member pay error:', error.response?.data || error.message);
+    console.error('Member pay error:', error.message);
     res.status(500).json({
-      error: 'Failed to create payment link',
-      details: error.response?.data || error.message,
+      error: 'Failed to generate bank transfer account',
+      details: error.message,
     });
   }
 });
 
-// POST /member/payments/:paymentId/confirm - Confirm after ALATPay redirect
+// POST /member/payments/:paymentId/confirm - Check if transfer was received
 router.post('/payments/:paymentId/confirm', async (req, res) => {
   try {
     const { paymentId } = req.params;
     const memberAccountId = req.user.id;
 
     const result = await db.query(
-      `SELECT p.*
+      `SELECT p.*, m.payer_code
        FROM payments p
        JOIN members m ON m.id = p.member_id
        WHERE p.id = $1 AND m.member_account_id = $2`,
@@ -142,32 +191,26 @@ router.post('/payments/:paymentId/confirm', async (req, res) => {
       return res.json({ success: true, alreadyPaid: true, payment });
     }
 
-    const reference = payment.payment_link_reference;
-    if (!reference) {
-      return res.status(400).json({ error: 'No payment reference available to confirm' });
+    const transactionId = payment.alatpay_transaction_id;
+    if (!transactionId) {
+      return res.status(400).json({ error: 'Generate a virtual account first by clicking Pay Now' });
     }
 
-    const status = await getPaymentStatus(reference);
-    const completed =
-      String(status.status || '').toLowerCase() === 'completed' ||
-      String(status.transactions?.status || '').toLowerCase() === 'completed';
+    const status = await getTransactionStatus(transactionId);
+    const completed = isPaidStatus(status.status) || isPaidStatus(status.transactionStatus);
 
     if (!completed) {
       return res.json({
         success: false,
-        status: status.status,
-        message: 'Payment not completed yet',
+        status: status.status || status.transactionStatus,
+        message: 'Transfer not received yet. Please complete the bank transfer and try again.',
       });
     }
 
-    const transactionId =
-      status.transactions?.id ||
-      status.transactions?.settlementId ||
-      reference;
-
     const updated = await markPaymentPaid(payment.id, {
-      paymentReference: reference,
       transactionId,
+      orderId: payment.payment_link_reference,
+      narration: `Bank transfer - ${payment.payer_code}`,
     });
 
     if (updated) {

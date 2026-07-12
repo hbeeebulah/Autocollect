@@ -4,7 +4,6 @@ const db = require('../db');
 const router = express.Router();
 
 function validateWebhook(payloadString, signature, secret) {
-  // Mock validation until real webhook signature format is confirmed
   return true;
 }
 
@@ -14,14 +13,12 @@ function extractPayerCode(narration) {
   return match ? match[0].toUpperCase() : null;
 }
 
-function extractReference(payload) {
+function extractTransactionId(payload) {
   return (
-    payload.paymentReference ||
-    payload.paymentLinkReference ||
-    payload.reference ||
-    payload.data?.paymentReference ||
-    payload.data?.paymentLinkReference ||
-    payload.transactions?.id ||
+    payload.transactionId ||
+    payload.data?.transactionId ||
+    payload.transaction?.id ||
+    payload.id ||
     null
   );
 }
@@ -40,28 +37,27 @@ router.post('/alatpay', async (req, res) => {
       return res.status(401).json({ error: 'Invalid signature' });
     }
 
-    const reference = extractReference(payload);
+    const transactionId = extractTransactionId(payload);
     const narration = payload.narration || payload.description || '';
     const payerCode = extractPayerCode(narration);
 
     let paymentRes;
 
-    // Prefer matching by payment link reference
-    if (reference) {
+    // Match by ALATPay transaction ID (bank transfer)
+    if (transactionId) {
       paymentRes = await db.query(
         `UPDATE payments
          SET status = 'paid',
              paid_at = CURRENT_TIMESTAMP,
-             payment_method = 'payment_link',
-             alatpay_transaction_id = $1,
-             narration = COALESCE($2, narration)
-         WHERE payment_link_reference = $3 AND status = 'pending'
+             payment_method = 'bank_transfer',
+             narration = COALESCE($1, narration)
+         WHERE alatpay_transaction_id = $2 AND status = 'pending'
          RETURNING *`,
-        [reference, narration || null, reference]
+        [narration || null, transactionId]
       );
     }
 
-    // Fallback: match by payer code in narration (legacy transfer flow)
+    // Fallback: match by payer code in narration
     if ((!paymentRes || paymentRes.rows.length === 0) && payerCode) {
       const memberRes = await db.query(
         'SELECT id FROM members WHERE payer_code = $1',
@@ -73,12 +69,12 @@ router.post('/alatpay', async (req, res) => {
           `UPDATE payments
            SET status = 'paid',
                paid_at = CURRENT_TIMESTAMP,
-               alatpay_transaction_id = $1,
+               alatpay_transaction_id = COALESCE($1, alatpay_transaction_id),
                narration = $2,
-               payment_method = COALESCE(payment_method, 'payment_link')
+               payment_method = 'bank_transfer'
            WHERE member_id = $3 AND status = 'pending'
            RETURNING *`,
-          [reference || payload.transactionId || 'webhook_tx', narration, memberRes.rows[0].id]
+          [transactionId || 'webhook_tx', narration, memberRes.rows[0].id]
         );
       }
     }

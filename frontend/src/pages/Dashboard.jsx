@@ -131,7 +131,7 @@ export default function Dashboard() {
                 <h1 className="text-3xl font-bold text-gray-900">{collectionData.title}</h1>
                 <p className="text-gray-500 mt-1">Due: {new Date(collectionData.due_date).toLocaleDateString()}</p>
                 <div className="mt-2 text-sm text-gray-500">
-                  Members pay from their portal via ALATPay
+                  Members pay via bank transfer (ALATPay virtual account)
                 </div>
               </div>
               <div className="text-right">
@@ -254,7 +254,7 @@ export default function Dashboard() {
                           +₦{parseFloat(tx.amount || 0).toLocaleString()}
                         </td>
                         <td className="px-6 py-3 whitespace-nowrap text-sm text-gray-500">
-                          {tx.payment_method === 'payment_link' ? 'Payment Link' : (tx.payment_method || 'ALATPay')}
+                          {tx.payment_method === 'bank_transfer' ? 'Bank Transfer' : (tx.payment_method || 'ALATPay')}
                         </td>
                         <td className="px-6 py-3 whitespace-nowrap text-sm text-gray-400 font-mono">
                           {tx.alatpay_transaction_id || 'ALAT-TXN-SYS'}
