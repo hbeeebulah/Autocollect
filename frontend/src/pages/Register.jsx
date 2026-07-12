@@ -37,11 +37,13 @@ export default function Register() {
     <div className="flex items-center justify-center min-h-screen bg-gray-50">
       <div className="bg-white p-8 sm:p-10 rounded-2xl shadow-xl w-full max-w-md border border-gray-100">
         <div className="text-center mb-8">
-          <div className="w-12 h-12 bg-green-600 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-sm">
-            <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          <div className="mx-auto mb-4 flex justify-center">
+            <Link to="/">
+              <img src="/logo.png" alt="Nevara" className="h-16 w-auto rounded-xl shadow-sm" />
+            </Link>
           </div>
           <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">Collector Sign Up</h1>
-          <p className="text-sm text-gray-500 mt-2">Create an institution account to manage collections.</p>
+          <p className="text-sm text-gray-500 mt-2">Create a Nevara account to manage collections.</p>
         </div>
         
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -51,7 +53,7 @@ export default function Register() {
               type="text" 
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-500 transition-all"
+              className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 text-gray-900 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all"
               placeholder="e.g. Lakeview Gardens"
               required 
             />
@@ -61,7 +63,7 @@ export default function Register() {
             <select 
               value={type}
               onChange={(e) => setType(e.target.value)}
-              className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-500 transition-all"
+              className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 text-gray-900 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all"
             >
               <option value="estate">Estate</option>
               <option value="school">School</option>
@@ -75,7 +77,7 @@ export default function Register() {
               type="email" 
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-500 transition-all"
+              className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 text-gray-900 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all"
               placeholder="admin@example.com"
               required 
             />
@@ -86,7 +88,7 @@ export default function Register() {
               type="tel" 
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-500 transition-all"
+              className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 text-gray-900 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all"
               placeholder="+234..."
               required 
             />
@@ -97,7 +99,7 @@ export default function Register() {
               type="password" 
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-500 transition-all"
+              className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 text-gray-900 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all"
               placeholder="••••••••"
               required 
             />
@@ -106,7 +108,7 @@ export default function Register() {
           <button 
             type="submit" 
             disabled={loading}
-            className="w-full bg-green-600 hover:bg-green-700 disabled:bg-green-400 text-white font-bold py-3 px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition-all shadow-md"
+            className="w-full bg-sky-600 hover:bg-sky-700 disabled:bg-sky-400 text-white font-bold py-3 px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 transition-all shadow-md"
           >
             {loading ? 'Creating Account...' : 'Sign Up'}
           </button>
@@ -114,13 +116,13 @@ export default function Register() {
         
         <p className="mt-6 text-center text-sm text-gray-500">
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-green-600 hover:text-green-500 transition-colors">
+          <Link to="/login" className="font-semibold text-sky-600 hover:text-sky-500 transition-colors">
             Log in
           </Link>
         </p>
         <p className="mt-2 text-center text-sm text-gray-400">
           Are you a member?{' '}
-          <Link to="/member/register" className="text-green-600 hover:underline">Create member account</Link>
+          <Link to="/member/register" className="text-sky-600 hover:underline">Create member account</Link>
         </p>
       </div>
     </div>

@@ -40,6 +40,11 @@ export default function MemberRegister() {
     <div className="flex items-center justify-center min-h-screen bg-gray-50">
       <div className="bg-white p-8 sm:p-10 rounded-2xl shadow-xl w-full max-w-md border border-gray-100">
         <div className="text-center mb-8">
+          <div className="mx-auto mb-4 flex justify-center">
+            <Link to="/">
+              <img src="/logo.png" alt="Nevara" className="h-16 w-auto rounded-xl shadow-sm" />
+            </Link>
+          </div>
           <h1 className="text-3xl font-extrabold text-gray-900">Member Sign Up</h1>
           <p className="text-sm text-gray-500 mt-2">Create your account to view and pay collections.</p>
         </div>
@@ -47,36 +52,36 @@ export default function MemberRegister() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-gray-700 text-sm font-semibold mb-1">Full Name</label>
-            <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4" required />
+            <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 focus:outline-none focus:ring-2 focus:ring-sky-500" required />
           </div>
           <div>
             <label className="block text-gray-700 text-sm font-semibold mb-1">Email</label>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4" required />
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 focus:outline-none focus:ring-2 focus:ring-sky-500" required />
           </div>
           <div>
             <label className="block text-gray-700 text-sm font-semibold mb-1">Phone</label>
-            <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4" placeholder="+234..." />
+            <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 focus:outline-none focus:ring-2 focus:ring-sky-500" placeholder="+234..." />
           </div>
           <div>
             <label className="block text-gray-700 text-sm font-semibold mb-1">Unit / Apartment (optional)</label>
-            <input type="text" value={unitNumber} onChange={(e) => setUnitNumber(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4" placeholder="Block A, Flat 3" />
+            <input type="text" value={unitNumber} onChange={(e) => setUnitNumber(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 focus:outline-none focus:ring-2 focus:ring-sky-500" placeholder="Block A, Flat 3" />
           </div>
           <div>
             <label className="block text-gray-700 text-sm font-semibold mb-1">Password</label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4" required />
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 focus:outline-none focus:ring-2 focus:ring-sky-500" required />
           </div>
-          <button type="submit" disabled={loading} className="w-full bg-green-600 hover:bg-green-700 disabled:bg-green-400 text-white font-bold py-3 rounded-lg">
+          <button type="submit" disabled={loading} className="w-full bg-sky-600 hover:bg-sky-700 disabled:bg-sky-400 text-white font-bold py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 transition-all">
             {loading ? 'Creating Account...' : 'Create Member Account'}
           </button>
         </form>
 
         <p className="mt-6 text-center text-sm text-gray-500">
           Already have an account?{' '}
-          <Link to="/member/login" className="font-semibold text-green-600 hover:text-green-500">Log in</Link>
+          <Link to="/member/login" className="font-semibold text-sky-600 hover:text-sky-500">Log in</Link>
         </p>
         <p className="mt-2 text-center text-sm text-gray-400">
           Are you a collector?{' '}
-          <Link to="/register" className="text-green-600 hover:underline">Sign up as institution</Link>
+          <Link to="/register" className="text-sky-600 hover:underline">Sign up as institution</Link>
         </p>
       </div>
     </div>

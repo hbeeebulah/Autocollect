@@ -194,16 +194,8 @@ router.post('/:id/members', async (req, res) => {
 
       const message = `Dear ${account.name}, you have been added to "${collRes.rows[0].title}" (₦${amount}). Log in to your member portal to pay. Due date applies.`;
 
-      let smsResult = { message_id: 'sms_skipped' };
-      if (account.phone) {
-        try {
-          const { sendTermiiSMS } = require('../utils/termii');
-          smsResult = await sendTermiiSMS(account.phone, message);
-        } catch (smsError) {
-          console.error('SMS send failed:', smsError.message);
-          smsResult = { message_id: 'sms_failed_' + Date.now() };
-        }
-      }
+      // Termii SMS disabled in favor of PDF Receipts
+      const smsResult = { message_id: 'sms_disabled' };
 
       await db.query(
         'INSERT INTO notifications (member_id, collection_id, phone, message, termii_message_id) VALUES ($1, $2, $3, $4, $5)',

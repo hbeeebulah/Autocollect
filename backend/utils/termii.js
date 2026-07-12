@@ -11,7 +11,7 @@ const sendTermiiSMS = async (phone, message) => {
   try {
     const response = await axios.post('https://api.ng.termii.com/api/sms/send', {
       to: phone,
-      from: process.env.TERMII_SENDER_ID || 'AUTOCOLLECT',
+      from: process.env.TERMII_SENDER_ID || 'NEVARA',
       sms: message,
       type: 'plain',
       channel: 'generic',

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
+import { generateReceipt } from '../utils/pdfReceipt';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
@@ -122,8 +123,8 @@ export default function PaymentPage() {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
         <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-8 text-center">
-          <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-            <svg className="w-10 h-10 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="w-20 h-20 bg-sky-100 rounded-full flex items-center justify-center mx-auto mb-6">
+            <svg className="w-10 h-10 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path>
             </svg>
           </div>
@@ -134,12 +135,23 @@ export default function PaymentPage() {
           <div className="bg-gray-50 p-4 rounded-lg font-mono text-sm text-gray-700 mb-6">
             Ref: {paymentReference || data.payment_link_reference || 'ALAT-PAY'}
           </div>
-          <button
-            onClick={() => window.close()}
-            className="bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold py-2 px-6 rounded-lg transition-colors"
-          >
-            Close Window
-          </button>
+          <div className="space-y-3">
+            <button
+              onClick={() => generateReceipt({ ...data, payment_link_reference: paymentReference || data.payment_link_reference })}
+              className="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-3 px-6 rounded-lg transition-colors shadow-md shadow-sky-200 flex justify-center items-center gap-2"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+              </svg>
+              Download PDF Receipt
+            </button>
+            <button
+              onClick={() => window.close()}
+              className="w-full bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold py-2 px-6 rounded-lg transition-colors"
+            >
+              Close Window
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -148,14 +160,14 @@ export default function PaymentPage() {
   return (
     <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
       <div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden">
-        <div className="bg-green-600 text-white p-8 text-center">
+        <div className="bg-sky-600 text-white p-8 text-center">
           <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
             <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path>
             </svg>
           </div>
           <h2 className="text-2xl font-bold">{data.estate_name}</h2>
-          <p className="text-green-100 text-sm mt-1 font-medium tracking-wide uppercase">
+          <p className="text-sky-100 text-sm mt-1 font-medium tracking-wide uppercase">
             {data.title || 'Payment Collection'}
           </p>
         </div>
@@ -195,7 +207,7 @@ export default function PaymentPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full border border-gray-200 rounded-lg p-3 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500"
+                className="w-full border border-gray-200 rounded-lg p-3 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                 required
               />
             </div>
@@ -203,7 +215,7 @@ export default function PaymentPage() {
             <button
               onClick={startPayment}
               disabled={paying || !email.trim()}
-              className="w-full bg-green-600 hover:bg-green-700 disabled:bg-green-300 text-white font-bold py-4 rounded-lg transition-colors shadow-md shadow-green-200"
+              className="w-full bg-sky-600 hover:bg-sky-700 disabled:bg-sky-300 text-white font-bold py-4 rounded-lg transition-colors shadow-md shadow-sky-200"
             >
               {paying ? 'Opening ALATPay...' : 'Pay with ALATPay'}
             </button>

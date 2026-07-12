@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
+import { generateReceipt } from '../utils/pdfReceipt';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
@@ -107,7 +108,7 @@ export default function MemberDashboard() {
       <header className="bg-white border-b">
         <div className="max-w-4xl mx-auto px-4 py-4 flex justify-between items-center">
           <div>
-            <h1 className="text-xl font-bold text-green-700">My Collections</h1>
+            <h1 className="text-xl font-bold text-sky-700">My Collections</h1>
             <p className="text-sm text-gray-500">Welcome, {user?.name}</p>
           </div>
           <button
@@ -136,7 +137,7 @@ export default function MemberDashboard() {
                       <div>
                         <p className="text-sm text-gray-500">{p.institution_name}</p>
                         <h3 className="text-xl font-bold text-gray-900">{p.title}</h3>
-                        <p className="text-2xl font-extrabold text-green-600 mt-2">
+                        <p className="text-2xl font-extrabold text-sky-600 mt-2">
                           ₦{Number(p.amount).toLocaleString()}
                         </p>
                         <p className="text-sm text-red-500 mt-1">
@@ -147,7 +148,7 @@ export default function MemberDashboard() {
                         <button
                           onClick={() => handlePayNow(p.payment_id)}
                           disabled={payingId === p.payment_id}
-                          className="bg-green-600 hover:bg-green-700 disabled:bg-green-300 text-white font-bold py-3 px-6 rounded-lg whitespace-nowrap"
+                          className="bg-sky-600 hover:bg-sky-700 disabled:bg-sky-300 text-white font-bold py-3 px-6 rounded-lg whitespace-nowrap"
                         >
                           {payingId === p.payment_id ? 'Generating account...' : 'Pay Now'}
                         </button>
@@ -172,7 +173,7 @@ export default function MemberDashboard() {
                             </div>
                             <button
                               onClick={() => copyText(transfer.virtualAccountNumber)}
-                              className="text-green-600 text-sm font-semibold hover:underline"
+                              className="text-sky-600 text-sm font-semibold hover:underline"
                             >
                               Copy
                             </button>
@@ -187,7 +188,7 @@ export default function MemberDashboard() {
                             <span className="font-mono font-bold">{transfer.payerCode}</span>
                             <button
                               onClick={() => copyText(transfer.payerCode)}
-                              className="text-green-600 text-sm font-semibold hover:underline"
+                              className="text-sky-600 text-sm font-semibold hover:underline"
                             >
                               Copy
                             </button>
@@ -203,7 +204,7 @@ export default function MemberDashboard() {
                         <button
                           onClick={() => handleConfirmTransfer(p.payment_id)}
                           disabled={confirmingId === p.payment_id}
-                          className="w-full bg-green-600 hover:bg-green-700 disabled:bg-green-300 text-white font-bold py-3 rounded-lg"
+                          className="w-full bg-sky-600 hover:bg-sky-700 disabled:bg-sky-300 text-white font-bold py-3 rounded-lg"
                         >
                           {confirmingId === p.payment_id ? 'Checking transfer...' : "I've made the transfer"}
                         </button>
@@ -226,6 +227,7 @@ export default function MemberDashboard() {
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Collection</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Amount</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Paid</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -235,11 +237,31 @@ export default function MemberDashboard() {
                         <div className="font-medium">{p.title}</div>
                         <div className="text-gray-500 text-xs">{p.institution_name}</div>
                       </td>
-                      <td className="px-4 py-3 text-sm font-semibold text-green-600">
+                      <td className="px-4 py-3 text-sm font-semibold text-sky-600">
                         ₦{Number(p.amount).toLocaleString()}
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-500">
                         {p.paid_at ? new Date(p.paid_at).toLocaleDateString() : '—'}
+                      </td>
+                      <td className="px-4 py-3 text-sm">
+                        <button
+                          onClick={() => generateReceipt({
+                            estate_name: p.institution_name,
+                            resident_name: user?.name,
+                            title: p.title,
+                            amount: p.amount,
+                            payer_code: p.payer_code,
+                            payment_link_reference: p.alatpay_transaction_id || p.payment_link_reference,
+                            payment_id: p.payment_id,
+                            paid_at: p.paid_at
+                          })}
+                          className="text-sky-600 hover:text-sky-800 font-medium text-xs flex items-center gap-1"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                          </svg>
+                          Receipt
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -251,7 +273,7 @@ export default function MemberDashboard() {
 
         <p className="text-center text-sm text-gray-400">
           Need a collector account?{' '}
-          <Link to="/register" className="text-green-600 hover:underline">Sign up as institution</Link>
+          <Link to="/register" className="text-sky-600 hover:underline">Sign up as institution</Link>
         </p>
       </main>
     </div>

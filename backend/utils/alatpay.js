@@ -70,11 +70,11 @@ const createVirtualAccount = async ({
       `${getBaseUrl()}/bank-transfer/api/v1/bankTransfer/virtualAccount`,
       {
         businessId,
-        businessName: businessName || process.env.ALATPAY_BUSINESS_NAME || 'AutoCollect',
+        businessName: businessName || process.env.ALATPAY_BUSINESS_NAME || 'Nevara',
         amount: Number(amount),
         currency: 'NGN',
         orderId,
-        description: description || `AutoCollect payment ${payerCode || orderId}`,
+        description: description || `Nevara payment ${payerCode || orderId}`,
         channel: '2',
         customer: {
           email,

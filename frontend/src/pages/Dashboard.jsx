@@ -97,11 +97,11 @@ export default function Dashboard() {
       {/* Sidebar */}
       <div className="w-64 bg-white border-r flex flex-col">
         <div className="p-6 border-b">
-          <h2 className="text-xl font-bold text-green-700">{user?.name}</h2>
+          <h2 className="text-xl font-bold text-sky-700">{user?.name}</h2>
           <p className="text-sm text-gray-500">{user?.type}</p>
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-2">
-          <Link to="/create-collection" className="block w-full text-center bg-green-600 hover:bg-green-700 text-white py-2 rounded mb-4">
+          <Link to="/create-collection" className="block w-full text-center bg-sky-600 hover:bg-sky-700 text-white py-2 rounded mb-4">
             + New Collection
           </Link>
           <div className="text-sm font-semibold text-gray-400 mb-2">ACTIVE COLLECTIONS</div>
@@ -109,7 +109,7 @@ export default function Dashboard() {
             <button 
               key={c.id} 
               onClick={() => setActiveCollectionId(c.id)}
-              className={`w-full text-left px-3 py-2 rounded ${activeCollectionId === c.id ? 'bg-green-50 text-green-700 font-medium' : 'hover:bg-gray-100 text-gray-700'}`}
+              className={`w-full text-left px-3 py-2 rounded ${activeCollectionId === c.id ? 'bg-sky-50 text-sky-700 font-medium' : 'hover:bg-gray-100 text-gray-700'}`}
             >
               {c.title}
             </button>
@@ -136,7 +136,7 @@ export default function Dashboard() {
               </div>
               <div className="text-right">
                 <div className="text-sm text-gray-500 mb-1">Total Collected</div>
-                <div className="text-3xl font-bold text-green-600">₦{totalCollected.toLocaleString()}</div>
+                <div className="text-3xl font-bold text-sky-600">₦{totalCollected.toLocaleString()}</div>
               </div>
             </div>
 
@@ -147,7 +147,7 @@ export default function Dashboard() {
                 <span className="text-gray-700">{progressPercent.toFixed(1)}%</span>
               </div>
               <div className="w-full bg-gray-200 rounded-full h-2.5">
-                <div className="bg-green-600 h-2.5 rounded-full transition-all duration-1000 ease-in-out" style={{ width: `${progressPercent}%` }}></div>
+                <div className="bg-sky-600 h-2.5 rounded-full transition-all duration-1000 ease-in-out" style={{ width: `${progressPercent}%` }}></div>
               </div>
               <div className="flex justify-between text-xs text-gray-500 mt-2">
                 <span>₦0</span>
@@ -165,19 +165,19 @@ export default function Dashboard() {
                   value={memberEmail}
                   onChange={(e) => setMemberEmail(e.target.value)}
                   placeholder="member@example.com"
-                  className="flex-1 border border-gray-200 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-green-500"
+                  className="flex-1 border border-gray-200 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-500"
                   required
                 />
                 <button
                   type="submit"
                   disabled={addingMember}
-                  className="bg-green-600 hover:bg-green-700 disabled:bg-green-300 text-white font-semibold px-6 py-2.5 rounded-lg whitespace-nowrap"
+                  className="bg-sky-600 hover:bg-sky-700 disabled:bg-sky-300 text-white font-semibold px-6 py-2.5 rounded-lg whitespace-nowrap"
                 >
                   {addingMember ? 'Adding...' : 'Add Member'}
                 </button>
               </form>
               {addMessage && (
-                <p className={`mt-3 text-sm ${addMessage.includes('Added') ? 'text-green-600' : 'text-amber-600'}`}>
+                <p className={`mt-3 text-sm ${addMessage.includes('Added') ? 'text-sky-600' : 'text-amber-600'}`}>
                   {addMessage}
                 </p>
               )}
@@ -222,7 +222,7 @@ export default function Dashboard() {
               <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
                 <h3 className="text-lg font-medium text-gray-900">Recent Transactions</h3>
                 <span className="text-xs text-gray-500 flex items-center">
-                  <span className="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></span>
+                  <span className="w-2 h-2 bg-sky-500 rounded-full mr-2 animate-pulse"></span>
                   Live updates
                 </span>
               </div>
@@ -250,7 +250,7 @@ export default function Dashboard() {
                           <div className="text-sm font-medium text-gray-900">{tx.name}</div>
                           <div className="text-xs text-gray-500">{tx.unit_number}</div>
                         </td>
-                        <td className="px-6 py-3 whitespace-nowrap text-sm font-semibold text-green-600">
+                        <td className="px-6 py-3 whitespace-nowrap text-sm font-semibold text-sky-600">
                           +₦{parseFloat(tx.amount || 0).toLocaleString()}
                         </td>
                         <td className="px-6 py-3 whitespace-nowrap text-sm text-gray-500">

@@ -40,7 +40,7 @@ export default function CreateCollection() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. December Service Charge"
-              className="shadow-sm appearance-none border rounded w-full py-3 px-4 text-gray-700 leading-tight focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-shadow"
+              className="shadow-sm appearance-none border rounded w-full py-3 px-4 text-gray-700 leading-tight focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-shadow"
               required 
             />
           </div>
@@ -51,7 +51,7 @@ export default function CreateCollection() {
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="15000"
-              className="shadow-sm appearance-none border rounded w-full py-3 px-4 text-gray-700 leading-tight focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-shadow"
+              className="shadow-sm appearance-none border rounded w-full py-3 px-4 text-gray-700 leading-tight focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-shadow"
               required 
             />
           </div>
@@ -61,11 +61,11 @@ export default function CreateCollection() {
               type="date" 
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
-              className="shadow-sm appearance-none border rounded w-full py-3 px-4 text-gray-700 leading-tight focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-shadow"
+              className="shadow-sm appearance-none border rounded w-full py-3 px-4 text-gray-700 leading-tight focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-shadow"
               required 
             />
           </div>
-          <button type="submit" className="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors shadow-md">
+          <button type="submit" className="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-3 px-6 rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-500 transition-colors shadow-md">
             Create Collection
           </button>
         </form>

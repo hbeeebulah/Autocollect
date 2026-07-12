@@ -9,6 +9,7 @@ import CollectionHistory from './pages/CollectionHistory';
 import MemberRegister from './pages/MemberRegister';
 import MemberLogin from './pages/MemberLogin';
 import MemberDashboard from './pages/MemberDashboard';
+import PaymentPage from './pages/PaymentPage';
 
 const CollectorRoute = ({ children }) => {
   const { user, isCollector } = useAuth();
@@ -40,6 +41,7 @@ function AppRoutes() {
       <Route path="/member/register" element={<MemberRegister />} />
       <Route path="/member/login" element={<MemberLogin />} />
       <Route path="/member/dashboard" element={<MemberRoute><MemberDashboard /></MemberRoute>} />
+      <Route path="/pay/:payerCode" element={<PaymentPage />} />
     </Routes>
   );
 }

@@ -30,6 +30,11 @@ export default function MemberLogin() {
     <div className="flex items-center justify-center min-h-screen bg-gray-50">
       <div className="bg-white p-8 sm:p-10 rounded-2xl shadow-xl w-full max-w-md border border-gray-100">
         <div className="text-center mb-8">
+          <div className="mx-auto mb-4 flex justify-center">
+            <Link to="/">
+              <img src="/logo.png" alt="Nevara" className="h-16 w-auto rounded-xl shadow-sm" />
+            </Link>
+          </div>
           <h1 className="text-3xl font-extrabold text-gray-900">Member Login</h1>
           <p className="text-sm text-gray-500 mt-2">View your collections and pay online.</p>
         </div>
@@ -37,24 +42,24 @@ export default function MemberLogin() {
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
             <label className="block text-gray-700 text-sm font-semibold mb-1">Email</label>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-lg py-3 px-4" required />
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-lg py-3 px-4 focus:outline-none focus:ring-2 focus:ring-sky-500" required />
           </div>
           <div>
             <label className="block text-gray-700 text-sm font-semibold mb-1">Password</label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-lg py-3 px-4" required />
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-gray-50 border border-gray-200 rounded-lg py-3 px-4 focus:outline-none focus:ring-2 focus:ring-sky-500" required />
           </div>
-          <button type="submit" disabled={loading} className="w-full bg-green-600 hover:bg-green-700 disabled:bg-green-400 text-white font-bold py-3 rounded-lg">
+          <button type="submit" disabled={loading} className="w-full bg-sky-600 hover:bg-sky-700 disabled:bg-sky-400 text-white font-bold py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 transition-all">
             {loading ? 'Signing In...' : 'Sign In'}
           </button>
         </form>
 
         <p className="mt-6 text-center text-sm text-gray-500">
           Don't have an account?{' '}
-          <Link to="/member/register" className="font-semibold text-green-600 hover:text-green-500">Sign up</Link>
+          <Link to="/member/register" className="font-semibold text-sky-600 hover:text-sky-500">Sign up</Link>
         </p>
         <p className="mt-2 text-center text-sm text-gray-400">
           Are you a collector?{' '}
-          <Link to="/login" className="text-green-600 hover:underline">Collector login</Link>
+          <Link to="/login" className="text-sky-600 hover:underline">Collector login</Link>
         </p>
       </div>
     </div>

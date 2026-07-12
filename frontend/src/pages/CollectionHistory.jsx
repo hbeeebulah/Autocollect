@@ -47,7 +47,7 @@ export default function CollectionHistory() {
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{new Date(c.due_date).toLocaleDateString()}</td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{c.paid_count}</td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-bold text-green-600">₦{parseFloat(c.total_collected).toLocaleString()}</td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-bold text-sky-600">₦{parseFloat(c.total_collected).toLocaleString()}</td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${c.status === 'active' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800'}`}>
                     {c.status}
