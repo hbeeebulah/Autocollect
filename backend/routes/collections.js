@@ -1,12 +1,34 @@
 const express = require('express');
 const db = require('../db');
-const authenticateToken = require('../middleware/authMiddleware');
-const { createStaticWallet } = require('../utils/alatpay');
+const { authenticateToken, requireCollector } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
-// All routes require authentication
-router.use(authenticateToken);
+router.use(authenticateToken, requireCollector);
+
+// GET /collections/member-lookup?email= - Find registered member by email
+router.get('/member-lookup', async (req, res) => {
+  try {
+    const { email } = req.query;
+    if (!email) {
+      return res.status(400).json({ error: 'email query parameter is required' });
+    }
+
+    const result = await db.query(
+      `SELECT id, name, email, phone, unit_number FROM member_accounts WHERE email = $1`,
+      [email.trim().toLowerCase()]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'No member account found with this email. Ask them to register first.' });
+    }
+
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error('Member lookup error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
 
 // POST /collections - Create a new collection
 router.post('/', async (req, res) => {
@@ -14,18 +36,10 @@ router.post('/', async (req, res) => {
     const { title, amount_per_member, due_date } = req.body;
     const institution_id = req.user.id;
 
-    // Call ALATPay Static Wallet API (mocked)
-    const wallet = await createStaticWallet(title, amount_per_member);
-
-    // Store in DB
     const result = await db.query(
-      `INSERT INTO collections 
-      (institution_id, title, amount_per_member, due_date, static_wallet_id, static_wallet_account_number, static_wallet_bank_name) 
-      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [
-        institution_id, title, amount_per_member, due_date, 
-        wallet.static_wallet_id, wallet.static_wallet_account_number, wallet.static_wallet_bank_name
-      ]
+      `INSERT INTO collections (institution_id, title, amount_per_member, due_date)
+       VALUES ($1, $2, $3, $4) RETURNING *`,
+      [institution_id, title, amount_per_member, due_date]
     );
 
     res.status(201).json(result.rows[0]);
@@ -39,7 +53,6 @@ router.post('/', async (req, res) => {
 router.get('/', async (req, res) => {
   try {
     const institution_id = req.user.id;
-    // We also need totals (paid count, total collected). We'll add a simple query for now.
     const result = await db.query(
       `SELECT c.*, 
        (SELECT COUNT(*) FROM payments p WHERE p.collection_id = c.id AND p.status = 'paid') as paid_count,
@@ -74,18 +87,21 @@ router.get('/:id', async (req, res) => {
 
     const collection = collectionResult.rows[0];
 
-    // Get members and their payment status for this collection
     const membersResult = await db.query(
-      `SELECT m.id, m.name, m.unit_number, m.payer_code, p.amount, p.status, p.paid_at, p.payment_method, p.alatpay_transaction_id
+      `SELECT m.id, ma.name, ma.email, ma.unit_number, m.payer_code,
+              p.id AS payment_id, p.amount, p.status, p.paid_at, p.payment_method,
+              p.alatpay_transaction_id, p.payment_link_reference
        FROM members m
-       LEFT JOIN payments p ON m.id = p.member_id AND p.collection_id = $1
-       WHERE m.institution_id = $2`,
+       JOIN member_accounts ma ON ma.id = m.member_account_id
+       LEFT JOIN payments p ON p.member_id = m.id AND p.collection_id = $1
+       WHERE m.institution_id = $2
+       ORDER BY ma.name ASC`,
       [id, institution_id]
     );
 
     res.json({
       ...collection,
-      members: membersResult.rows
+      members: membersResult.rows,
     });
   } catch (error) {
     console.error('Error fetching collection:', error);
@@ -93,58 +109,111 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// POST /collections/:id/members - Add members
+// POST /collections/:id/members - Add registered members by email
 router.post('/:id/members', async (req, res) => {
   try {
     const { id } = req.params;
     const institution_id = req.user.id;
-    const members = req.body; // Array of {name, email, phone, unit_number}
+    const { emails } = req.body; // Array of member account emails
 
-    // Verify collection belongs to institution
-    const collRes = await db.query('SELECT title, amount_per_member FROM collections WHERE id = $1 AND institution_id = $2', [id, institution_id]);
+    if (!Array.isArray(emails) || emails.length === 0) {
+      return res.status(400).json({ error: 'emails array is required' });
+    }
+
+    const collRes = await db.query(
+      'SELECT title, amount_per_member FROM collections WHERE id = $1 AND institution_id = $2',
+      [id, institution_id]
+    );
     if (collRes.rows.length === 0) {
       return res.status(404).json({ error: 'Collection not found' });
     }
     const amount = collRes.rows[0].amount_per_member;
 
-    // Generate payer codes (EST-001 format)
-    const countRes = await db.query('SELECT COUNT(*) FROM members WHERE institution_id = $1', [institution_id]);
+    const countRes = await db.query(
+      'SELECT COUNT(*) FROM members WHERE institution_id = $1',
+      [institution_id]
+    );
     let currentCount = parseInt(countRes.rows[0].count, 10);
 
-    const newMembers = [];
-    for (const member of members) {
-      currentCount++;
-      const payer_code = `EST-${currentCount.toString().padStart(3, '0')}`;
-      
-      const memRes = await db.query(
-        'INSERT INTO members (institution_id, name, email, phone, unit_number, payer_code) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
-        [institution_id, member.name, member.email, member.phone, member.unit_number, payer_code]
+    const added = [];
+    const skipped = [];
+
+    for (const rawEmail of emails) {
+      const email = rawEmail.trim().toLowerCase();
+
+      const accountRes = await db.query(
+        'SELECT id, name, email, phone, unit_number FROM member_accounts WHERE email = $1',
+        [email]
       );
-      
-      const member_id = memRes.rows[0].id;
-      
-      // Create pending payment
+
+      if (accountRes.rows.length === 0) {
+        skipped.push({ email, reason: 'Not registered — ask member to create an account first' });
+        continue;
+      }
+
+      const account = accountRes.rows[0];
+
+      // Ensure member is in collector group
+      let memberRow = await db.query(
+        'SELECT id, payer_code FROM members WHERE institution_id = $1 AND member_account_id = $2',
+        [institution_id, account.id]
+      );
+
+      let member_id;
+      let payer_code;
+
+      if (memberRow.rows.length === 0) {
+        currentCount++;
+        payer_code = `EST-${currentCount.toString().padStart(3, '0')}`;
+        const memRes = await db.query(
+          'INSERT INTO members (institution_id, member_account_id, payer_code) VALUES ($1, $2, $3) RETURNING id, payer_code',
+          [institution_id, account.id, payer_code]
+        );
+        member_id = memRes.rows[0].id;
+        payer_code = memRes.rows[0].payer_code;
+      } else {
+        member_id = memberRow.rows[0].id;
+        payer_code = memberRow.rows[0].payer_code;
+      }
+
+      // Add to collection if not already assigned
+      const existingPayment = await db.query(
+        'SELECT id, status FROM payments WHERE collection_id = $1 AND member_id = $2',
+        [id, member_id]
+      );
+
+      if (existingPayment.rows.length > 0) {
+        skipped.push({ email, reason: 'Already assigned to this collection' });
+        continue;
+      }
+
       await db.query(
         'INSERT INTO payments (collection_id, member_id, amount, status) VALUES ($1, $2, $3, $4)',
         [id, member_id, amount, 'pending']
       );
 
-      // Real Termii SMS sending with fallback
-      const paymentLink = `${process.env.CLIENT_URL || 'http://localhost:3000'}/pay/${payer_code}`;
-      const message = `Dear ${member.name}, please pay your ${collRes.rows[0].title || 'collection'} of N${amount}. Pay here: ${paymentLink} Your payer code is ${payer_code}.`;
-      
-      const { sendTermiiSMS } = require('../utils/termii');
-      const smsResult = await sendTermiiSMS(member.phone, message);
+      const message = `Dear ${account.name}, you have been added to "${collRes.rows[0].title}" (₦${amount}). Log in to your member portal to pay. Due date applies.`;
+
+      let smsResult = { message_id: 'sms_skipped' };
+      if (account.phone) {
+        try {
+          const { sendTermiiSMS } = require('../utils/termii');
+          smsResult = await sendTermiiSMS(account.phone, message);
+        } catch (smsError) {
+          console.error('SMS send failed:', smsError.message);
+          smsResult = { message_id: 'sms_failed_' + Date.now() };
+        }
+      }
 
       await db.query(
         'INSERT INTO notifications (member_id, collection_id, phone, message, termii_message_id) VALUES ($1, $2, $3, $4, $5)',
-        [member_id, id, member.phone, message, smsResult.message_id]
+        [member_id, id, account.phone || '', message, smsResult.message_id]
       );
 
-      newMembers.push({ ...member, id: member_id, payer_code });
+      added.push({ name: account.name, email: account.email, payer_code });
     }
 
-    res.status(201).json(newMembers);
+    res.status(201).json({ added, skipped });
   } catch (error) {
     console.error('Error adding members:', error);
     res.status(500).json({ error: 'Internal server error' });

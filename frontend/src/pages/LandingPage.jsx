@@ -15,11 +15,14 @@ export default function LandingPage() {
               <span className="font-bold text-xl tracking-tight text-gray-900">AutoCollect</span>
             </div>
             <div className="flex items-center space-x-4">
+              <Link to="/member/login" className="text-gray-600 hover:text-gray-900 font-medium px-3 py-2 transition-colors">
+                Member login
+              </Link>
               <Link to="/login" className="text-gray-600 hover:text-gray-900 font-medium px-3 py-2 transition-colors">
-                Log in
+                Collector login
               </Link>
               <Link to="/register" className="bg-green-600 hover:bg-green-700 text-white font-medium px-5 py-2.5 rounded-full transition-all shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
-                Sign up
+                Get started
               </Link>
             </div>
           </div>
@@ -41,7 +44,7 @@ export default function LandingPage() {
             </span>
           </h1>
           <p className="mt-4 text-xl text-gray-500 max-w-2xl mx-auto mb-10 animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
-            Generate dedicated Static Wallets instantly. Let residents pay via Transfer, OTP, or USSD. Watch your dashboard update in real-time. No screenshots required.
+            Generate ALATPay payment links instantly. Let residents pay securely online. Watch your dashboard update in real-time. No screenshots required.
           </p>
           <div className="flex justify-center gap-4 animate-fade-in-up" style={{ animationDelay: '0.3s' }}>
             <Link to="/register" className="bg-gray-900 hover:bg-black text-white font-semibold px-8 py-4 rounded-full transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-1">
@@ -61,12 +64,12 @@ export default function LandingPage() {
           </div>
           <div className="p-8 sm:p-12 text-center bg-gradient-to-br from-gray-800 to-gray-900">
              <div className="inline-block p-4 rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10 mb-6">
-                <div className="text-4xl font-mono text-green-400 font-bold tracking-widest">0123456789</div>
-                <div className="text-sm text-gray-400 mt-2 uppercase tracking-widest font-semibold">Wema Bank (Static Wallet)</div>
+                <div className="text-4xl font-mono text-green-400 font-bold tracking-widest">Pay Now</div>
+                <div className="text-sm text-gray-400 mt-2 uppercase tracking-widest font-semibold">ALATPay Payment Link</div>
              </div>
-             <h3 className="text-2xl font-bold text-white mb-4">One account number. Infinite payments.</h3>
+             <h3 className="text-2xl font-bold text-white mb-4">One payment link. Instant collections.</h3>
              <p className="text-gray-400 max-w-lg mx-auto">
-               We use ALATPay's Static Wallet technology to instantly spin up a dedicated Wema Bank account for your collection. Money flows in, dashboard updates live.
+               We use ALATPay Payment Links to let each member pay securely online. Money flows in, dashboard updates live.
              </p>
           </div>
         </div>

@@ -25,7 +25,7 @@ export default function CollectionHistory() {
     <div className="p-8 max-w-6xl mx-auto mt-10">
       <div className="flex justify-between items-center mb-8">
         <h1 className="text-3xl font-bold text-gray-900">Collection History</h1>
-        <button onClick={() => navigate('/')} className="text-gray-500 hover:text-gray-700 font-medium">← Back to Dashboard</button>
+        <button onClick={() => navigate('/dashboard')} className="text-gray-500 hover:text-gray-700 font-medium">← Back to Dashboard</button>
       </div>
 
       <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
@@ -41,7 +41,7 @@ export default function CollectionHistory() {
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
             {collections.map((c) => (
-              <tr key={c.id} className="hover:bg-gray-50 transition-colors cursor-pointer" onClick={() => navigate('/')}>
+              <tr key={c.id} className="hover:bg-gray-50 transition-colors cursor-pointer" onClick={() => navigate('/dashboard')}>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="text-sm font-medium text-gray-900">{c.title}</div>
                 </td>

@@ -13,12 +13,12 @@ export default function CreateCollection() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await axios.post(`${API_URL}/collections`, {
+      const res = await axios.post(`${API_URL}/collections`, {
         title,
         amount_per_member: parseFloat(amount),
         due_date: dueDate
       });
-      navigate('/');
+      navigate('/dashboard', { state: { newCollectionId: res.data.id } });
     } catch (error) {
       console.error('Error creating collection:', error);
       alert('Failed to create collection');
@@ -29,7 +29,7 @@ export default function CreateCollection() {
     <div className="p-8 max-w-2xl mx-auto mt-10">
       <div className="flex justify-between items-center mb-8">
         <h1 className="text-3xl font-bold text-gray-900">Create New Collection</h1>
-        <button onClick={() => navigate('/')} className="text-gray-500 hover:text-gray-700 font-medium">← Back to Dashboard</button>
+        <button onClick={() => navigate('/dashboard')} className="text-gray-500 hover:text-gray-700 font-medium">← Back to Dashboard</button>
       </div>
       <div className="bg-white p-8 rounded-lg shadow-sm border border-gray-100">
         <form onSubmit={handleSubmit}>
@@ -66,7 +66,7 @@ export default function CreateCollection() {
             />
           </div>
           <button type="submit" className="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors shadow-md">
-            Create Collection & Generate Wallet
+            Create Collection
           </button>
         </form>
       </div>

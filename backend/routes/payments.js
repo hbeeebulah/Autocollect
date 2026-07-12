@@ -1,49 +1,66 @@
 const express = require('express');
 const db = require('../db');
+const { createPaymentLink, getPaymentStatus } = require('../utils/alatpay');
+
 const router = express.Router();
+
+const markPaymentPaid = async (paymentId, { paymentReference, transactionId, paymentMethod = 'payment_link' }) => {
+  const paymentRes = await db.query(
+    `UPDATE payments
+     SET status = 'paid',
+         paid_at = CURRENT_TIMESTAMP,
+         payment_method = $1,
+         alatpay_transaction_id = $2,
+         payment_link_reference = COALESCE($3, payment_link_reference)
+     WHERE id = $4 AND status = 'pending'
+     RETURNING *`,
+    [paymentMethod, transactionId || paymentReference, paymentReference, paymentId]
+  );
+  return paymentRes.rows[0] || null;
+};
 
 // GET /pay/:payerCode
 router.get('/:payerCode', async (req, res) => {
   try {
     const { payerCode } = req.params;
-    
-    // Find member by payer_code
-    const memberRes = await db.query(
-      `SELECT m.id as member_id, m.name as resident_name, m.unit_number,
+
+    const result = await db.query(
+      `SELECT m.id as member_id, m.name as resident_name, m.email, m.unit_number, m.payer_code,
               c.id as collection_id, c.title, c.amount_per_member, c.due_date,
-              c.static_wallet_account_number, c.static_wallet_bank_name,
-              i.name as estate_name
+              i.name as estate_name,
+              p.id as payment_id, p.amount, p.status as payment_status,
+              p.payment_link_url, p.payment_link_reference
        FROM members m
-       JOIN collections c ON m.institution_id = c.institution_id
-       JOIN institutions i ON m.institution_id = i.id
-       WHERE m.payer_code = $1`,
+       JOIN payments p ON p.member_id = m.id
+       JOIN collections c ON c.id = p.collection_id
+       JOIN institutions i ON i.id = m.institution_id
+       WHERE m.payer_code = $1
+       ORDER BY CASE WHEN p.status = 'pending' THEN 0 ELSE 1 END, p.created_at DESC
+       LIMIT 1`,
       [payerCode]
     );
 
-    if (memberRes.rows.length === 0) {
+    if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Payer code not found' });
     }
 
-    // We assume the most recent active collection or match via pending payment
-    // For simplicity of this demo, we'll just get the pending payment for this member
-    const paymentCheck = await db.query(
-      'SELECT amount FROM payments WHERE member_id = $1 AND status = $2 ORDER BY created_at DESC LIMIT 1',
-      [memberRes.rows[0].member_id, 'pending']
-    );
-
-    const amount = paymentCheck.rows.length > 0 ? paymentCheck.rows[0].amount : memberRes.rows[0].amount_per_member;
+    const row = result.rows[0];
 
     res.json({
-      estate_name: memberRes.rows[0].estate_name,
-      resident_name: memberRes.rows[0].resident_name,
-      unit_number: memberRes.rows[0].unit_number,
-      amount: amount,
-      due_date: memberRes.rows[0].due_date,
-      account_number: memberRes.rows[0].static_wallet_account_number,
-      bank_name: memberRes.rows[0].static_wallet_bank_name,
-      payer_code: payerCode,
-      collection_id: memberRes.rows[0].collection_id,
-      member_id: memberRes.rows[0].member_id
+      estate_name: row.estate_name,
+      resident_name: row.resident_name,
+      email: row.email,
+      unit_number: row.unit_number,
+      amount: row.amount || row.amount_per_member,
+      due_date: row.due_date,
+      title: row.title,
+      payer_code: row.payer_code,
+      collection_id: row.collection_id,
+      member_id: row.member_id,
+      payment_id: row.payment_id,
+      payment_status: row.payment_status,
+      payment_link_url: row.payment_link_url,
+      payment_link_reference: row.payment_link_reference,
     });
   } catch (error) {
     console.error('Fetch Payer Details Error:', error);
@@ -51,96 +68,158 @@ router.get('/:payerCode', async (req, res) => {
   }
 });
 
-// POST /pay/bank-details/initiate
-router.post('/bank-details/initiate', async (req, res) => {
+// POST /pay/payment-link - Create ALATPay payment link and return URL
+router.post('/payment-link', async (req, res) => {
   try {
-    const { collection_id, member_id, account_number } = req.body;
-    
-    // Check if pending payment exists
-    const paymentCheck = await db.query(
-      'SELECT id FROM payments WHERE collection_id = $1 AND member_id = $2 AND status = $3',
-      [collection_id, member_id, 'pending']
-    );
+    const { payer_code, email } = req.body;
 
-    if (paymentCheck.rows.length === 0) {
-      return res.status(404).json({ error: 'No pending payment found' });
+    if (!payer_code) {
+      return res.status(400).json({ error: 'payer_code is required' });
     }
 
-    // In a real scenario, this calls ALATPay sendOtp API
-    console.log(`[Mock ALATPay] Initiating Bank Details flow for account ${account_number}`);
-    
-    // Return mock transactionId
-    const transactionId = 'mock_tx_' + Date.now();
-
-    res.json({ transactionId, message: 'OTP sent to registered phone number' });
-  } catch (error) {
-    console.error('Bank Details Initiate Error:', error);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-// POST /pay/bank-details/validate
-router.post('/bank-details/validate', async (req, res) => {
-  try {
-    const { transactionId, otp, collection_id, member_id } = req.body;
-
-    // In a real scenario, calls ALATPay validateAndPay
-    console.log(`[Mock ALATPay] Validating OTP ${otp} for tx ${transactionId}`);
-    
-    // Simulate successful debit
-    const paymentRes = await db.query(
-      `UPDATE payments 
-       SET status = 'paid', paid_at = CURRENT_TIMESTAMP, payment_method = 'bank_details', alatpay_transaction_id = $1
-       WHERE collection_id = $2 AND member_id = $3 AND status = 'pending'
-       RETURNING *`,
-      [transactionId, collection_id, member_id]
+    const result = await db.query(
+      `SELECT m.id as member_id, m.name, m.email, m.payer_code,
+              c.id as collection_id, c.title,
+              p.id as payment_id, p.amount, p.status,
+              p.payment_link_url, p.payment_link_reference, p.payment_link_id
+       FROM members m
+       JOIN payments p ON p.member_id = m.id AND p.status = 'pending'
+       JOIN collections c ON c.id = p.collection_id
+       WHERE m.payer_code = $1
+       ORDER BY p.created_at DESC
+       LIMIT 1`,
+      [payer_code]
     );
 
-    if (paymentRes.rows.length > 0) {
-      const payment = paymentRes.rows[0];
-      req.io.emit('payment:confirmed', {
-        member_id,
-        collection_id,
-        amount: payment.amount,
-        status: 'paid'
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'No pending payment found for this payer code' });
+    }
+
+    const payment = result.rows[0];
+    const customerEmail = (email || payment.email || '').trim();
+
+    if (!customerEmail) {
+      return res.status(400).json({ error: 'Email is required to create a payment link' });
+    }
+
+    // Reuse an existing unused link if we already created one
+    if (payment.payment_link_url && payment.payment_link_reference) {
+      return res.json({
+        paymentUrl: payment.payment_link_url,
+        paymentReference: payment.payment_link_reference,
+        paymentId: payment.payment_link_id,
+        reused: true,
       });
-      res.json({ success: true, message: 'Payment successful', payment });
-    } else {
-      res.status(400).json({ error: 'Payment already processed or not found' });
     }
 
+    const link = await createPaymentLink({
+      email: customerEmail,
+      amount: payment.amount,
+      redirectUrl: `${process.env.CLIENT_URL || 'http://localhost:3000'}/pay/${payer_code}?paid=1`,
+    });
+
+    // Store link details on the pending payment
+    await db.query(
+      `UPDATE payments
+       SET payment_link_id = $1,
+           payment_link_url = $2,
+           payment_link_reference = $3,
+           payment_method = 'payment_link'
+       WHERE id = $4`,
+      [link.id, link.paymentUrl, link.paymentReference, payment.payment_id]
+    );
+
+    // Update member email if they provided one and it was missing
+    if (!payment.email && customerEmail) {
+      await db.query('UPDATE members SET email = $1 WHERE id = $2', [customerEmail, payment.member_id]);
+    }
+
+    res.json({
+      paymentUrl: link.paymentUrl,
+      paymentReference: link.paymentReference,
+      paymentId: link.id,
+      mock: !!link.mock,
+      reused: false,
+    });
   } catch (error) {
-    console.error('Bank Details Validate Error:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error('Payment Link Create Error:', error.response?.data || error.message);
+    res.status(500).json({
+      error: 'Failed to create payment link',
+      details: error.response?.data || error.message,
+    });
   }
 });
 
-// POST /pay/ussd/initiate
-router.post('/ussd/initiate', async (req, res) => {
+// POST /pay/payment-link/confirm - Confirm status after redirect from ALATPay
+router.post('/payment-link/confirm', async (req, res) => {
   try {
-    const { collection_id, member_id, phone_number, bank_code } = req.body;
+    const { payer_code, payment_reference } = req.body;
 
-    // Check if pending payment exists
-    const paymentCheck = await db.query(
-      'SELECT id, amount FROM payments WHERE collection_id = $1 AND member_id = $2 AND status = $3',
-      [collection_id, member_id, 'pending']
-    );
-
-    if (paymentCheck.rows.length === 0) {
-      return res.status(404).json({ error: 'No pending payment found' });
+    if (!payer_code) {
+      return res.status(400).json({ error: 'payer_code is required' });
     }
 
-    const amount = paymentCheck.rows[0].amount;
+    const result = await db.query(
+      `SELECT p.*, m.payer_code
+       FROM payments p
+       JOIN members m ON m.id = p.member_id
+       WHERE m.payer_code = $1
+       ORDER BY p.created_at DESC
+       LIMIT 1`,
+      [payer_code]
+    );
 
-    // In real scenario, calls ALATPay Phone Number API
-    console.log(`[Mock ALATPay] Generating USSD code for bank ${bank_code} amount ${amount}`);
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Payment not found' });
+    }
 
-    const ussdString = `*${bank_code}*000*000#`; // Mock format
-    
-    res.json({ ussdString, message: 'Please dial the USSD code to complete payment' });
+    const payment = result.rows[0];
+
+    if (payment.status === 'paid') {
+      return res.json({ success: true, alreadyPaid: true, payment });
+    }
+
+    const reference = payment_reference || payment.payment_link_reference;
+    if (!reference) {
+      return res.status(400).json({ error: 'No payment reference available to confirm' });
+    }
+
+    const status = await getPaymentStatus(reference);
+    const completed =
+      String(status.status || '').toLowerCase() === 'completed' ||
+      String(status.transactions?.status || '').toLowerCase() === 'completed';
+
+    if (!completed) {
+      return res.json({
+        success: false,
+        status: status.status,
+        message: 'Payment not completed yet',
+      });
+    }
+
+    const transactionId =
+      status.transactions?.id ||
+      status.transactions?.settlementId ||
+      reference;
+
+    const updated = await markPaymentPaid(payment.id, {
+      paymentReference: reference,
+      transactionId,
+    });
+
+    if (updated) {
+      req.io.emit('payment:confirmed', {
+        member_id: updated.member_id,
+        collection_id: updated.collection_id,
+        amount: updated.amount,
+        status: 'paid',
+      });
+    }
+
+    res.json({ success: true, payment: updated || payment, status });
   } catch (error) {
-    console.error('USSD Initiate Error:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error('Payment Link Confirm Error:', error.response?.data || error.message);
+    res.status(500).json({ error: 'Failed to confirm payment', details: error.message });
   }
 });
 

@@ -1,69 +1,96 @@
 const express = require('express');
-const crypto = require('crypto');
 const db = require('../db');
 
 const router = express.Router();
 
 function validateWebhook(payloadString, signature, secret) {
-  // We mocked this for now since we don't have a real payload
-  // In reality:
-  /*
-  const hash = crypto
-    .createHmac('sha512', secret)
-    .update(payloadString)
-    .digest('hex');
-  return hash === signature;
-  */
-  return true; // Mock validation
+  // Mock validation until real webhook signature format is confirmed
+  return true;
 }
 
 function extractPayerCode(narration) {
   if (!narration) return null;
-  const match = narration.match(/EST-\d{3}/i);
+  const match = String(narration).match(/EST-\d{3}/i);
   return match ? match[0].toUpperCase() : null;
+}
+
+function extractReference(payload) {
+  return (
+    payload.paymentReference ||
+    payload.paymentLinkReference ||
+    payload.reference ||
+    payload.data?.paymentReference ||
+    payload.data?.paymentLinkReference ||
+    payload.transactions?.id ||
+    null
+  );
 }
 
 router.post('/alatpay', async (req, res) => {
   try {
     const signature = req.headers['x-alatpay-signature'];
-    const payloadString = req.body.toString('utf8'); // Because of express.raw
-    const payload = JSON.parse(payloadString);
+    const payloadString = Buffer.isBuffer(req.body)
+      ? req.body.toString('utf8')
+      : JSON.stringify(req.body);
+    const payload = typeof req.body === 'object' && !Buffer.isBuffer(req.body)
+      ? req.body
+      : JSON.parse(payloadString);
 
     if (!validateWebhook(payloadString, signature, process.env.ALATPAY_WEBHOOK_SECRET)) {
       return res.status(401).json({ error: 'Invalid signature' });
     }
 
-    // Extract narration and find payer code
-    const narration = payload.narration || '';
+    const reference = extractReference(payload);
+    const narration = payload.narration || payload.description || '';
     const payerCode = extractPayerCode(narration);
 
-    if (payerCode) {
-      // Find the member and pending payment
-      const memberRes = await db.query('SELECT id, institution_id FROM members WHERE payer_code = $1', [payerCode]);
-      if (memberRes.rows.length > 0) {
-        const member_id = memberRes.rows[0].id;
+    let paymentRes;
 
-        // Assuming payload has amount, update the pending payment
-        // We might need to match collection_id if a member has multiple pending, but for simplicity we take the latest pending
-        const paymentRes = await db.query(
-          `UPDATE payments 
-           SET status = 'paid', paid_at = CURRENT_TIMESTAMP, alatpay_transaction_id = $1, narration = $2
+    // Prefer matching by payment link reference
+    if (reference) {
+      paymentRes = await db.query(
+        `UPDATE payments
+         SET status = 'paid',
+             paid_at = CURRENT_TIMESTAMP,
+             payment_method = 'payment_link',
+             alatpay_transaction_id = $1,
+             narration = COALESCE($2, narration)
+         WHERE payment_link_reference = $3 AND status = 'pending'
+         RETURNING *`,
+        [reference, narration || null, reference]
+      );
+    }
+
+    // Fallback: match by payer code in narration (legacy transfer flow)
+    if ((!paymentRes || paymentRes.rows.length === 0) && payerCode) {
+      const memberRes = await db.query(
+        'SELECT id FROM members WHERE payer_code = $1',
+        [payerCode]
+      );
+
+      if (memberRes.rows.length > 0) {
+        paymentRes = await db.query(
+          `UPDATE payments
+           SET status = 'paid',
+               paid_at = CURRENT_TIMESTAMP,
+               alatpay_transaction_id = $1,
+               narration = $2,
+               payment_method = COALESCE(payment_method, 'payment_link')
            WHERE member_id = $3 AND status = 'pending'
            RETURNING *`,
-          [payload.transactionId || 'mock_tx_id', narration, member_id]
+          [reference || payload.transactionId || 'webhook_tx', narration, memberRes.rows[0].id]
         );
-
-        if (paymentRes.rows.length > 0) {
-          const payment = paymentRes.rows[0];
-          // Emit WebSocket event
-          req.io.emit('payment:confirmed', {
-            member_id,
-            collection_id: payment.collection_id,
-            amount: payment.amount,
-            status: 'paid'
-          });
-        }
       }
+    }
+
+    if (paymentRes?.rows?.length > 0) {
+      const payment = paymentRes.rows[0];
+      req.io.emit('payment:confirmed', {
+        member_id: payment.member_id,
+        collection_id: payment.collection_id,
+        amount: payment.amount,
+        status: 'paid',
+      });
     }
 
     res.status(200).json({ message: 'Webhook received' });

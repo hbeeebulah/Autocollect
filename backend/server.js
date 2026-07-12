@@ -6,6 +6,7 @@ require('dotenv').config();
 
 const authRoutes = require('./routes/auth');
 const collectionsRoutes = require('./routes/collections');
+const memberRoutes = require('./routes/member');
 const webhooksRoutes = require('./routes/webhooks');
 const paymentsRoutes = require('./routes/payments');
 
@@ -41,6 +42,7 @@ io.on('connection', (socket) => {
 
 app.use('/auth', authRoutes);
 app.use('/collections', collectionsRoutes);
+app.use('/member', memberRoutes);
 app.use('/webhooks', webhooksRoutes);
 app.use('/pay', paymentsRoutes);
 

@@ -8,9 +8,29 @@ const authenticateToken = (req, res, next) => {
 
   jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
     if (err) return res.status(403).json({ error: 'Forbidden' });
-    req.user = user; // contains { id: institution_id }
+    // Backward compat: tokens without role are collectors
+    if (!user.role) user.role = 'collector';
+    req.user = user;
     next();
   });
 };
 
-module.exports = authenticateToken;
+const requireCollector = (req, res, next) => {
+  if (req.user?.role !== 'collector') {
+    return res.status(403).json({ error: 'Collector access required' });
+  }
+  next();
+};
+
+const requireMember = (req, res, next) => {
+  if (req.user?.role !== 'member') {
+    return res.status(403).json({ error: 'Member access required' });
+  }
+  next();
+};
+
+module.exports = {
+  authenticateToken,
+  requireCollector,
+  requireMember,
+};

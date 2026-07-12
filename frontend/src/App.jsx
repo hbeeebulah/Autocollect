@@ -5,24 +5,41 @@ import Register from './pages/Register';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import CreateCollection from './pages/CreateCollection';
-import PaymentPage from './pages/PaymentPage';
 import CollectionHistory from './pages/CollectionHistory';
+import MemberRegister from './pages/MemberRegister';
+import MemberLogin from './pages/MemberLogin';
+import MemberDashboard from './pages/MemberDashboard';
 
-const PrivateRoute = ({ children }) => {
-  const { user } = useAuth();
-  return user ? children : <Navigate to="/login" />;
+const CollectorRoute = ({ children }) => {
+  const { user, isCollector } = useAuth();
+  if (!user) return <Navigate to="/login" />;
+  if (!isCollector) return <Navigate to="/member/dashboard" />;
+  return children;
+};
+
+const MemberRoute = ({ children }) => {
+  const { user, isMember } = useAuth();
+  if (!user) return <Navigate to="/member/login" />;
+  if (!isMember) return <Navigate to="/dashboard" />;
+  return children;
 };
 
 function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+
+      {/* Collector routes */}
       <Route path="/register" element={<Register />} />
       <Route path="/login" element={<Login />} />
-      <Route path="/pay/:payerCode" element={<PaymentPage />} />
-      <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
-      <Route path="/create-collection" element={<PrivateRoute><CreateCollection /></PrivateRoute>} />
-      <Route path="/history" element={<PrivateRoute><CollectionHistory /></PrivateRoute>} />
+      <Route path="/dashboard" element={<CollectorRoute><Dashboard /></CollectorRoute>} />
+      <Route path="/create-collection" element={<CollectorRoute><CreateCollection /></CollectorRoute>} />
+      <Route path="/history" element={<CollectorRoute><CollectionHistory /></CollectorRoute>} />
+
+      {/* Member routes */}
+      <Route path="/member/register" element={<MemberRegister />} />
+      <Route path="/member/login" element={<MemberLogin />} />
+      <Route path="/member/dashboard" element={<MemberRoute><MemberDashboard /></MemberRoute>} />
     </Routes>
   );
 }
